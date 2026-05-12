@@ -1,0 +1,6 @@
+target/
+.gradle/
+.m2/
+*.jar
+.DS_Store
+*.class

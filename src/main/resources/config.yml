@@ -1,0 +1,60 @@
+# TitanAntiCheat Configuration
+
+discord:
+  webhook-url: "YOUR_WEBHOOK_URL_HERE"
+  enabled: true
+  alerts:
+    title: "🛡️ Titan Alert"
+    color: 16711680 # Red
+    footer: "TitanAntiCheat v1.0.0"
+
+settings:
+  alert-prefix: "&8[&6Titan&8] &r"
+  violation-threshold: 5
+  buffer-decay: 0.05 # Buffer reduction per second
+
+checks:
+  movement:
+    fly:
+      enabled: true
+      threshold: 5
+      buffer: 10
+    speed:
+      enabled: true
+      threshold: 5
+      buffer: 15
+    jesus:
+      enabled: true
+      threshold: 3
+    timer:
+      enabled: true
+      threshold: 4
+    nofall:
+      enabled: true
+      threshold: 5
+    spider:
+      enabled: true
+      threshold: 5
+  combat:
+    killaura:
+      enabled: true
+      threshold: 10
+    reach:
+      enabled: true
+      threshold: 5
+      max-distance: 3.1
+    autoclicker:
+      enabled: true
+      max-cps: 18
+
+  world:
+    fastplace:
+      enabled: true
+      threshold: 5
+    nuker:
+      enabled: true
+      threshold: 3
+
+messages:
+  alert: "&e{player} &7failed &6{check} &8(&cVL: {vl}&8) &7Ping: &b{ping}ms"
+  no-permission: "&cYou do not have permission to use this command."
