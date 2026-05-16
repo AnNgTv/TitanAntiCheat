@@ -24,19 +24,8 @@ public class Spider extends AbstractCheck {
 
         // If going up alongside a solid block without being on a ladder/vine
         if (deltaY > 0 && deltaY < 0.5 && !player.getLocation().getBlock().getType().isSolid()) {
-            boolean nearWall = false;
-            for (int x = -1; x <= 1; x++) {
-                for (int z = -1; z <= 1; z++) {
-                    if (x == 0 && z == 0) continue;
-                    if (player.getLocation().clone().add(x, 0, z).getBlock().getType().isSolid()) {
-                        nearWall = true;
-                        break;
-                    }
-                }
-            }
-
-            if (nearWall && player.getLocation().getBlock().getType() != Material.LADDER && 
-                player.getLocation().getBlock().getType() != Material.VINE && !player.isOnGround()) {
+            if (isNearClimbable(player) && player.getLocation().getBlock().getType() != Material.LADDER && 
+                player.getLocation().getBlock().getType() != Material.VINE && !isOnGround(player)) {
                 fail(player, 0.5);
             }
         }

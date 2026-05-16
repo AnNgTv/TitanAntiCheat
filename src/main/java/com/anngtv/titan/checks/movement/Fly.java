@@ -4,8 +4,6 @@ import com.anngtv.titan.TitanAntiCheat;
 import com.anngtv.titan.checks.AbstractCheck;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -42,21 +40,5 @@ public class Fly extends AbstractCheck {
                 fail(player, 0.5);
             }
         }
-    }
-
-    private boolean isOnGround(Player player) {
-        Location loc = player.getLocation();
-        for (double x = -0.3; x <= 0.3; x += 0.3) {
-            for (double z = -0.3; z <= 0.3; z += 0.3) {
-                Block block = loc.clone().add(x, -0.1, z).getBlock();
-                if (block.getType() != Material.AIR) return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean isNearClimbable(Player player) {
-        Material type = player.getLocation().getBlock().getType();
-        return type == Material.LADDER || type == Material.VINE;
     }
 }

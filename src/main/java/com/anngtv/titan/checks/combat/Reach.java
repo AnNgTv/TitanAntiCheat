@@ -2,6 +2,7 @@ package com.anngtv.titan.checks.combat;
 
 import com.anngtv.titan.TitanAntiCheat;
 import com.anngtv.titan.checks.AbstractCheck;
+import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -19,13 +20,20 @@ public class Reach extends AbstractCheck {
         if (!(event.getDamager() instanceof Player)) return;
 
         Player player = (Player) event.getDamager();
+        if (player.getGameMode() == GameMode.CREATIVE) return;
+        
         Entity target = event.getEntity();
 
+        // Use eye location to target location distance
         double distance = player.getEyeLocation().distance(target.getLocation());
+        
+        // Very basic hitbox approximation
         double maxReach = plugin.getConfig().getDouble("checks.combat.reach.max-distance", 3.1);
+        
+        // Add a buffer for movement/ping
+        double threshold = maxReach + 1.2; // 1.2 is a generous buffer for 1.12.2 survival
 
-        // Add small buffer for movement/latency
-        if (distance > maxReach + 0.5) {
+        if (distance > threshold) {
             fail(player, distance - maxReach);
         }
     }

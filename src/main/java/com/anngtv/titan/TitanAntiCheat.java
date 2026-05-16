@@ -1,6 +1,7 @@
 package com.anngtv.titan;
 
 import com.anngtv.titan.commands.TitanCommand;
+import com.anngtv.titan.listeners.PlayerListener;
 import com.anngtv.titan.manager.AlertManager;
 import com.anngtv.titan.manager.CheckManager;
 import com.anngtv.titan.manager.ViolationManager;
@@ -31,6 +32,8 @@ public class TitanAntiCheat extends JavaPlugin {
         protocolManager.addPacketListener(new PacketHandler(this));
 
         getCommand("titan").setExecutor(new TitanCommand(this));
+
+        getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
 
         getLogger().info("TitanAntiCheat has been enabled with ProtocolLib support!");
     }
