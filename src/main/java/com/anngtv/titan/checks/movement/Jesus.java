@@ -7,8 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerMoveEvent;
 
-public class Jesus extends AbstractCheck {
-
+public final class Jesus extends AbstractCheck {
     public Jesus(TitanAntiCheat plugin) {
         super(plugin, "Jesus", "movement");
     }
@@ -17,18 +16,15 @@ public class Jesus extends AbstractCheck {
     public void onMove(PlayerMoveEvent event) {
         if (!isEnabled()) return;
         Player player = event.getPlayer();
-        
-        if (player.getAllowFlight() || player.isInsideVehicle()) return;
+        if (player.hasPermission("titan.bypass") || player.getAllowFlight()
+                || player.isInsideVehicle() || player.isFlying() || player.isSwimming()) return;
 
-        Material standingOn = player.getLocation().clone().subtract(0, 0.01, 0).getBlock().getType();
+        Material below = player.getLocation().clone().subtract(0, 0.08, 0).getBlock().getType();
         Material inside = player.getLocation().getBlock().getType();
-
-        // Standing on water/lava surface without being submerged
-        if ((standingOn == Material.WATER || standingOn == Material.STATIONARY_WATER || 
-             standingOn == Material.LAVA || standingOn == Material.STATIONARY_LAVA) && 
-             inside == Material.AIR && player.getVelocity().getY() < 0.1 && player.getVelocity().getY() > -0.1) {
-            
-            fail(player, 1.0);
+        boolean liquidBelow = below == Material.WATER || below == Material.LAVA;
+        if (liquidBelow && inside == Material.AIR
+                && Math.abs(player.getVelocity().getY()) < 0.1) {
+            fail(player, 0.5);
         }
     }
 }
