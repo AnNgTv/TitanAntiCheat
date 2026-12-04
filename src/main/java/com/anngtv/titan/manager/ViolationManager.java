@@ -4,95 +4,64 @@ import com.anngtv.titan.TitanAntiCheat;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-public class ViolationManager {
-
+public final class ViolationManager {
     private final TitanAntiCheat plugin;
-    private final Map<UUID, Map<String, Double>> playerBuffers = new ConcurrentHashMap<>();
-    private final Map<UUID, Map<String, Integer>> playerVL = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Double>> buffers = new HashMap<>();
+    private final Map<UUID, Map<String, Integer>> levels = new HashMap<>();
 
     public ViolationManager(TitanAntiCheat plugin) {
         this.plugin = plugin;
-        startDecayTask();
+        long interval = Math.max(20L, plugin.getConfig().getLong("settings.violation-decay-interval-seconds", 60L) * 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::decay, interval, interval);
     }
 
     public void handleViolation(Player player, String check, double points) {
-        UUID uuid = player.getUniqueId();
-        
-        playerBuffers.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
-        playerVL.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
-
-        double currentBuffer = playerBuffers.get(uuid).getOrDefault(check, 0.0);
-        currentBuffer += points;
-
-        double threshold = plugin.getConfig().getDouble("checks." + check + ".threshold", 5.0);
-
-        if (currentBuffer >= threshold) {
-            int currentVL = playerVL.get(uuid).getOrDefault(check, 0);
-            currentVL++;
-            playerVL.get(uuid).put(check, currentVL);
-            
-            // Trigger alert
-            plugin.getAlertManager().sendAlert(player, check, currentVL);
-            
-            // Reset buffer slightly or keep it based on design
-            playerBuffers.get(uuid).put(check, 0.0);
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> handleViolation(player, check, points));
+            return;
+        }
+        UUID id = player.getUniqueId();
+        Map<String, Double> playerBuffers = buffers.computeIfAbsent(id, ignored -> new HashMap<>());
+        Map<String, Integer> playerLevels = levels.computeIfAbsent(id, ignored -> new HashMap<>());
+        double next = playerBuffers.getOrDefault(check, 0.0) + Math.max(0.0, points);
+        double threshold = Math.max(1.0, plugin.getConfig().getDouble("checks." + check + ".threshold", 5.0));
+        if (next >= threshold) {
+            int vl = playerLevels.getOrDefault(check, 0) + 1;
+            playerLevels.put(check, vl);
+            playerBuffers.put(check, 0.0);
+            plugin.getAlertManager().sendAlert(player, check, vl);
         } else {
-            playerBuffers.get(uuid).put(check, currentBuffer);
+            playerBuffers.put(check, next);
         }
     }
 
-    private void startDecayTask() {
-        Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
-            double decay = plugin.getConfig().getDouble("settings.buffer-decay", 0.05);
-            
-            playerBuffers.forEach((uuid, checks) -> {
-                checks.forEach((check, value) -> {
-                    if (value > 0) {
-                        double newValue = Math.max(0, value - decay);
-                        if (newValue == 0) {
-                            checks.remove(check);
-                        } else {
-                            checks.put(check, newValue);
-                        }
-                    }
-                });
-                if (checks.isEmpty()) playerBuffers.remove(uuid);
-            });
-
-            // Occasionally decay VL too?
-            if (!Bukkit.getWorlds().isEmpty() && Bukkit.getWorlds().get(0).getFullTime() % 1200 == 0) { // Every minute roughly
-                playerVL.forEach((uuid, checks) -> {
-                    checks.forEach((check, value) -> {
-                        if (value > 0) {
-                            int newValue = value - 1;
-                            if (newValue == 0) {
-                                checks.remove(check);
-                            } else {
-                                checks.put(check, newValue);
-                            }
-                        }
-                    });
-                    if (checks.isEmpty()) playerVL.remove(uuid);
-                });
-            }
-        }, 20L, 20L); // Every second
-    }
-
-    public void removePlayerData(UUID uuid) {
-        playerBuffers.remove(uuid);
-        playerVL.remove(uuid);
+    private void decay() {
+        double amount = Math.max(0.0, plugin.getConfig().getDouble("settings.buffer-decay", 0.15));
+        buffers.values().forEach(map -> map.replaceAll((key, value) -> Math.max(0.0, value - amount)));
+        buffers.values().forEach(map -> map.entrySet().removeIf(entry -> entry.getValue() <= 0.0));
+        buffers.entrySet().removeIf(entry -> entry.getValue().isEmpty());
     }
 
     public int getVL(Player player, String check) {
-        return playerVL.getOrDefault(player.getUniqueId(), new HashMap<>()).getOrDefault(check, 0);
+        return levels.getOrDefault(player.getUniqueId(), Collections.emptyMap()).getOrDefault(check, 0);
     }
 
     public Map<String, Integer> getAllVLs(Player player) {
-        return playerVL.getOrDefault(player.getUniqueId(), new HashMap<>());
+        return Collections.unmodifiableMap(new HashMap<>(levels.getOrDefault(player.getUniqueId(), Collections.emptyMap())));
+    }
+
+    public void removePlayerData(UUID uuid) {
+        buffers.remove(uuid);
+        levels.remove(uuid);
+    }
+
+    public void clear() {
+        buffers.clear();
+        levels.clear();
     }
 }
