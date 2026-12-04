@@ -1,63 +1,31 @@
 package com.anngtv.titan.checks.movement;
-
 import com.anngtv.titan.TitanAntiCheat;
 import com.anngtv.titan.checks.AbstractCheck;
 import org.bukkit.GameMode;
-import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.potion.PotionEffectType;
-
-public class Speed extends AbstractCheck {
-
-    public Speed(TitanAntiCheat plugin) {
-        super(plugin, "Speed", "movement");
-    }
-
-    @EventHandler
-    public void onMove(PlayerMoveEvent event) {
-        if (!isEnabled()) return;
-        Player player = event.getPlayer();
-
-        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR || player.getAllowFlight() || player.isInsideVehicle()) {
-            return;
-        }
-
-        Location from = event.getFrom();
-        Location to = event.getTo();
-
-        double deltaX = to.getX() - from.getX();
-        double deltaZ = to.getZ() - from.getZ();
-        double horizontalDistance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
-
-        double maxSpeed = player.isSprinting() ? 0.285 : 0.22; // Default walk/sprit speeds
-        
-        // Account for Speed Potion
-        if (player.hasPotionEffect(PotionEffectType.SPEED)) {
-            int level = 0;
-            // Get level (amplifier starts at 0)
-            level = player.getPotionEffect(PotionEffectType.SPEED).getAmplifier() + 1;
-            maxSpeed *= (1.0 + 0.2 * level);
-        }
-
-        // Account for Jump Boost (increases air speed slightly)
-        if (!player.isOnGround()) {
-            maxSpeed += 0.05;
-        }
-
-        // Simple speed buff detection (e.g. ice)
-        Material blockBelow = player.getLocation().clone().subtract(0, 0.1, 0).getBlock().getType();
-        if (blockBelow == Material.ICE || blockBelow == Material.PACKED_ICE || blockBelow.name().contains("FROSTED_ICE")) {
-            maxSpeed *= 1.5;
-        }
-
-        // Add a small buffer for network jitter/latency
-        double threshold = maxSpeed + 0.1;
-
-        if (horizontalDistance > threshold) {
-            fail(player, horizontalDistance - maxSpeed);
-        }
-    }
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+public final class Speed extends AbstractCheck {
+ private final Map<UUID,Long> starts=new HashMap<>();
+ private final Map<UUID,Double> distances=new HashMap<>();
+ public Speed(TitanAntiCheat plugin){super(plugin,"Speed","movement");}
+ @EventHandler public void onMove(PlayerMoveEvent event){
+  if(!isEnabled())return; Player p=event.getPlayer();
+  if(p.hasPermission("titan.bypass")||p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR||p.getAllowFlight()||p.isInsideVehicle()||p.isGliding()||p.isFlying())return;
+  if(event.getTo()==null||event.getFrom().getWorld()!=event.getTo().getWorld())return;
+  double dx=event.getTo().getX()-event.getFrom().getX(), dz=event.getTo().getZ()-event.getFrom().getZ();
+  if(Math.abs(dx)+Math.abs(dz)>8)return;
+  UUID id=p.getUniqueId(); long now=System.nanoTime(), start=starts.getOrDefault(id,now);
+  distances.put(id,distances.getOrDefault(id,0.0)+Math.hypot(dx,dz));
+  if(now-start>=1_000_000_000L){
+   double allowed=plugin.getConfig().getDouble("checks.movement.speed.max-distance-per-second",11.0);
+   if(p.hasPotionEffect(PotionEffectType.SPEED))allowed*=1.0+0.2*(p.getPotionEffect(PotionEffectType.SPEED).getAmplifier()+1);
+   if(distances.getOrDefault(id,0.0)>allowed)fail(p,1.0);
+   distances.put(id,0.0);starts.put(id,now);
+  }else starts.putIfAbsent(id,start);
+ }
 }
