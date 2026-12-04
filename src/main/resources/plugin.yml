@@ -1,18 +1,22 @@
 name: TitanAntiCheat
-version: 1.0.0
+version: 1.1.0
 main: com.anngtv.titan.TitanAntiCheat
-api-version: 1.12
-description: Professional Packet-Based Anti-Cheat
+api-version: '1.20.6'
+description: Lightweight heuristic anti-cheat for Paper
 author: AnNgTv
 depend: [ProtocolLib]
 commands:
   titan:
-    description: Main TitanAntiCheat command
+    description: TitanAntiCheat administration
     aliases: [tac, acn]
+    usage: /titan [reload|info <player>|reset <player>]
 permissions:
   titan.admin:
-    description: Permission to use titan admin commands
+    description: Manage TitanAntiCheat
     default: op
   titan.notify:
-    description: Permission to see anti-cheat alerts
+    description: Receive anti-cheat alerts
     default: op
+  titan.bypass:
+    description: Bypass TitanAntiCheat checks
+    default: false
