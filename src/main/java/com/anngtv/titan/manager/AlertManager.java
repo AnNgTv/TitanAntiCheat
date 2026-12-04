@@ -6,49 +6,28 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 
-public class AlertManager {
-
+public final class AlertManager {
     private final TitanAntiCheat plugin;
     private final DiscordWebhook webhook;
 
-    public AlertManager(TitanAntiCheat plugin) {
+    public AlertManager(TitanAntiCheat plugin, DiscordWebhook webhook) {
         this.plugin = plugin;
-        this.webhook = new DiscordWebhook(plugin.getConfig().getString("discord.webhook-url"));
+        this.webhook = webhook;
     }
 
     public void sendAlert(Player player, String check, int vl) {
-        int ping = getPing(player);
-        String message = plugin.getConfig().getString("messages.alert")
-                .replace("{player}", player.getName())
-                .replace("{check}", check)
-                .replace("{vl}", String.valueOf(vl))
-                .replace("{ping}", String.valueOf(ping));
-
-        String formatted = ChatColor.translateAlternateColorCodes('&', 
-                plugin.getConfig().getString("settings.alert-prefix") + message);
-
-        // Send to staff
+        String template = plugin.getConfig().getString("messages.alert", "&e{player} failed {check} (VL {vl})");
+        String prefix = plugin.getConfig().getString("settings.alert-prefix", "&8[Titan] ");
+        String message = template.replace("{player}", player.getName())
+                .replace("{check}", check).replace("{vl}", String.valueOf(vl))
+                .replace("{ping}", String.valueOf(player.getPing()));
+        String formatted = ChatColor.translateAlternateColorCodes('&', prefix + message);
         for (Player staff : Bukkit.getOnlinePlayers()) {
-            if (staff.hasPermission("titan.notify")) {
-                staff.sendMessage(formatted);
-            }
+            if (staff.hasPermission("titan.notify")) staff.sendMessage(formatted);
         }
-
-        // Send to console
         plugin.getLogger().warning(ChatColor.stripColor(formatted));
-
-        // Send to Discord (Async)
-        if (plugin.getConfig().getBoolean("discord.enabled")) {
-            webhook.sendEmbed(player.getName(), check, vl, ping);
-        }
-    }
-
-    private int getPing(Player player) {
-        try {
-            Object entityPlayer = player.getClass().getMethod("getHandle").invoke(player);
-            return (int) entityPlayer.getClass().getField("ping").get(entityPlayer);
-        } catch (Exception e) {
-            return 0;
+        if (plugin.getConfig().getBoolean("discord.enabled", false)) {
+            webhook.sendEmbed(player.getName(), check, vl, player.getPing());
         }
     }
 }
