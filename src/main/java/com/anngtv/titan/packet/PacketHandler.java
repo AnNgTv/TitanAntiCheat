@@ -11,33 +11,41 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public class PacketHandler extends PacketAdapter {
-
-    private final Map<UUID, Integer> packetCount = new HashMap<>();
-    private final Map<UUID, Long> lastReset = new HashMap<>();
+public final class PacketHandler extends PacketAdapter {
+    private final TitanAntiCheat plugin;
+    private final Map<UUID, Integer> packetCounts = new HashMap<>();
+    private final Map<UUID, Long> windowStarts = new HashMap<>();
 
     public PacketHandler(TitanAntiCheat plugin) {
-        super(plugin, ListenerPriority.NORMAL, PacketType.Play.Client.FLYING, PacketType.Play.Client.POSITION, PacketType.Play.Client.POSITION_LOOK, PacketType.Play.Client.LOOK);
+        super(plugin, ListenerPriority.NORMAL, PacketType.Play.Client.FLYING);
+        this.plugin = plugin;
     }
 
     @Override
     public void onPacketReceiving(PacketEvent event) {
+        if (event.isCancelled()) return;
         Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        long now = System.currentTimeMillis();
-
-        if (!lastReset.containsKey(uuid) || now - lastReset.get(uuid) > 1000) {
-            int count = packetCount.getOrDefault(uuid, 0);
-            
-            // Standard is 20 packets per second. If > 25, it's Timer or Blink release.
-            if (count > 25) {
-                TitanAntiCheat.getInstance().getViolationManager().handleViolation(player, "movement.timer", 1.0);
+        if (player == null || player.hasPermission("titan.bypass")) return;
+        UUID id = player.getUniqueId();
+        long now = System.nanoTime();
+        long start = windowStarts.getOrDefault(id, now);
+        int count = packetCounts.getOrDefault(id, 0) + 1;
+        if (now - start >= 1_000_000_000L) {
+            int pps = count;
+            if (plugin.getConfig().getBoolean("checks.movement.timer.enabled", false)
+                    && pps > plugin.getConfig().getInt("checks.movement.timer.packets-per-second", 42)) {
+                plugin.getViolationManager().handleViolation(player, "movement.timer", 1.0);
             }
-            
-            packetCount.put(uuid, 0);
-            lastReset.put(uuid, now);
+            packetCounts.put(id, 0);
+            windowStarts.put(id, now);
+        } else {
+            packetCounts.put(id, count);
+            windowStarts.putIfAbsent(id, start);
         }
+    }
 
-        packetCount.put(uuid, packetCount.getOrDefault(uuid, 0) + 1);
+    public void removePlayer(UUID id) {
+        packetCounts.remove(id);
+        windowStarts.remove(id);
     }
 }
