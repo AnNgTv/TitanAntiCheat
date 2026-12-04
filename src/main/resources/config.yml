@@ -1,60 +1,31 @@
-# TitanAntiCheat Configuration
-
-discord:
-  webhook-url: "YOUR_WEBHOOK_URL_HERE"
-  enabled: true
-  alerts:
-    title: "🛡️ Titan Alert"
-    color: 16711680 # Red
-    footer: "TitanAntiCheat v1.0.0"
-
 settings:
   alert-prefix: "&8[&6Titan&8] &r"
-  violation-threshold: 5
-  buffer-decay: 0.05 # Buffer reduction per second
+  buffer-decay: 0.15
+  violation-decay-interval-seconds: 60
+  max-alerts-per-minute: 12
+
+discord:
+  enabled: false
+  webhook-url: ""
+  timeout-ms: 4000
 
 checks:
   movement:
-    fly:
-      enabled: true
-      threshold: 5
-      buffer: 10
-    speed:
-      enabled: true
-      threshold: 5
-      buffer: 15
-    jesus:
-      enabled: true
-      threshold: 3
-    timer:
-      enabled: true
-      threshold: 4
-    nofall:
-      enabled: true
-      threshold: 5
-    spider:
-      enabled: true
-      threshold: 5
+    fly: { enabled: true, threshold: 5 }
+    speed: { enabled: true, threshold: 5, max-distance-per-second: 11.0 }
+    jesus: { enabled: false, threshold: 4 }
+    timer: { enabled: false, threshold: 5, packets-per-second: 42 }
+    nofall: { enabled: false, threshold: 5 }
+    spider: { enabled: false, threshold: 5 }
   combat:
-    killaura:
-      enabled: true
-      threshold: 10
-    reach:
-      enabled: true
-      threshold: 5
-      max-distance: 3.1
-    autoclicker:
-      enabled: true
-      max-cps: 18
-
+    killaura: { enabled: false, threshold: 8 }
+    reach: { enabled: true, threshold: 5, max-distance: 3.2, ping-buffer-per-50ms: 0.08 }
+    velocity: { enabled: false, threshold: 5 }
+    autoclicker: { enabled: false, threshold: 8, max-cps: 20 }
   world:
-    fastplace:
-      enabled: true
-      threshold: 5
-    nuker:
-      enabled: true
-      threshold: 3
+    fastplace: { enabled: false, threshold: 5, min-interval-ms: 90 }
+    nuker: { enabled: false, threshold: 4, max-breaks-per-tick: 3 }
 
 messages:
   alert: "&e{player} &7failed &6{check} &8(&cVL: {vl}&8) &7Ping: &b{ping}ms"
-  no-permission: "&cYou do not have permission to use this command."
+  no-permission: "&cYou do not have permission."
